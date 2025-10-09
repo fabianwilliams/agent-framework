@@ -9,7 +9,7 @@ import os
 from dataclasses import dataclass
 
 from pydantic import BaseModel, Field
-from agent_framework import ChatAgent, Executor, WorkflowBuilder, WorkflowContext, handler
+from agent_framework import ChatAgent, Case, Default, Executor, WorkflowBuilder, WorkflowContext, handler
 from agent_framework.openai import OpenAIChatClient
 from typing_extensions import Never
 
@@ -30,6 +30,14 @@ class WorkflowInput(BaseModel):
         description="The user's request for summarizing Microsoft 365 data", 
         default="Summarize today's Microsoft 365 updates."
     )
+    include_emails: bool = Field(
+        description="Whether to include email data in the summary",
+        default=True
+    )
+    include_calendar: bool = Field(
+        description="Whether to include calendar data in the summary",
+        default=True
+    )
 
 
 # -----------------------------------------------------------------------------
@@ -38,24 +46,13 @@ class WorkflowInput(BaseModel):
 
 
 @dataclass
-class InitialContext:
-    """Context after initialization."""
+class M365Context:
+    """Context flowing through the workflow."""
     user_prompt: str
-
-
-@dataclass
-class EmailContext:
-    """Context with email data."""
-    user_prompt: str
-    emails: str
-
-
-@dataclass
-class FullContext:
-    """Context with all collected data."""
-    user_prompt: str
-    emails: str
-    calendar: str
+    include_emails: bool
+    include_calendar: bool
+    emails: str = ""
+    calendar: str = ""
 
 
 # -----------------------------------------------------------------------------
@@ -103,62 +100,75 @@ class InitContextExecutor(Executor):
     @handler
     async def handle_input(self, workflow_input: WorkflowInput, ctx: WorkflowContext) -> None:
         """Process the workflow input and initialize context."""
-        print(f"DEBUG: init_context called with workflow_input: {workflow_input}")
+        print(f"DEBUG: Workflow started - emails={workflow_input.include_emails}, calendar={workflow_input.include_calendar}")
         prompt = workflow_input.user_prompt or "Summarize today's Microsoft 365 updates."
-        await ctx.send_message(InitialContext(user_prompt=prompt))
+        await ctx.send_message(M365Context(
+            user_prompt=prompt,
+            include_emails=workflow_input.include_emails,
+            include_calendar=workflow_input.include_calendar
+        ))
 
 
 class CollectEmailsExecutor(Executor):
     """Collects today's emails from Microsoft Graph."""
     
+    def __init__(self, id: str):
+        super().__init__(id=id)
+        # Mark as a tool for DevUI visualization
+        self.name = "Get My Emails Today"
+        self.description = "Fetches today's emails from Microsoft Graph API"
+    
     @handler
-    async def handle_collect(self, context: InitialContext, ctx: WorkflowContext) -> None:
+    async def handle_collect(self, context: M365Context, ctx: WorkflowContext) -> None:
         """Collect emails and add to context."""
         if not _ensure_graph_manager():
-            emails = "❌ Microsoft Graph not authenticated. Complete device code flow or set GRAPH_ACCESS_TOKEN_OVERRIDE."
+            context.emails = "❌ Microsoft Graph not authenticated."
         else:
-            emails = lab09.get_my_emails_today()
-        await ctx.send_message(EmailContext(user_prompt=context.user_prompt, emails=emails))
+            context.emails = lab09.get_my_emails_today()
+        await ctx.send_message(context)
 
 
 class CollectCalendarExecutor(Executor):
     """Collects today's calendar events from Microsoft Graph."""
     
+    def __init__(self, id: str):
+        super().__init__(id=id)
+        # Mark as a tool for DevUI visualization
+        self.name = "Get My Calendar Today"
+        self.description = "Fetches today's calendar events from Microsoft Graph API"
+    
     @handler
-    async def handle_collect(self, context: EmailContext, ctx: WorkflowContext) -> None:
+    async def handle_collect(self, context: M365Context, ctx: WorkflowContext) -> None:
         """Collect calendar and add to context."""
         if not _ensure_graph_manager():
-            calendar = "❌ Microsoft Graph not authenticated. Complete device code flow or set GRAPH_ACCESS_TOKEN_OVERRIDE."
+            context.calendar = "❌ Microsoft Graph not authenticated."
         else:
-            calendar = lab09.get_my_calendar_today()
-        await ctx.send_message(
-            FullContext(
-                user_prompt=context.user_prompt,
-                emails=context.emails,
-                calendar=calendar
-            )
-        )
+            context.calendar = lab09.get_my_calendar_today()
+        await ctx.send_message(context)
 
 
 class BuildPromptExecutor(Executor):
     """Builds the final prompt for the summarization agent."""
     
     @handler
-    async def handle_build(self, context: FullContext, ctx: WorkflowContext) -> None:
+    async def handle_build(self, context: M365Context, ctx: WorkflowContext) -> None:
         """Build the summary prompt from collected data."""
-        final_prompt = (
-            f"{context.user_prompt}\n\n"
-            "### Email Inbox\n"
-            f"{context.emails}\n\n"
-            "### Calendar\n"
-            f"{context.calendar}\n\n"
-            "Respond with markdown sections for emails, calendar, and a final 'Next Actions' list."
-        )
+        parts = [context.user_prompt, "\n"]
+        
+        if context.include_emails and context.emails:
+            parts.extend(["\n### Email Inbox\n", context.emails])
+        
+        if context.include_calendar and context.calendar:
+            parts.extend(["\n### Calendar\n", context.calendar])
+        
+        parts.append("\n\nRespond with markdown sections and a 'Next Actions' list.")
+        
+        final_prompt = "".join(parts)
         await ctx.yield_output(final_prompt)
 
 
 # -----------------------------------------------------------------------------
-# Workflow definition
+# Workflow definition with conditional branching
 # -----------------------------------------------------------------------------
 
 init_context = InitContextExecutor(id="init_context")
@@ -169,9 +179,25 @@ build_prompt = BuildPromptExecutor(id="build_prompt")
 workflow = (
     WorkflowBuilder()
     .set_start_executor(init_context)
-    .add_edge(init_context, collect_emails)
-    .add_edge(collect_emails, collect_calendar)
+    # Conditionally collect emails
+    .add_switch_case_edge_group(
+        init_context,
+        [
+            Case(condition=lambda ctx: ctx.include_emails, target=collect_emails),
+            Default(target=collect_calendar)
+        ]
+    )
+    # After emails, conditionally collect calendar
+    .add_switch_case_edge_group(
+        collect_emails,
+        [
+            Case(condition=lambda ctx: ctx.include_calendar, target=collect_calendar),
+            Default(target=build_prompt)
+        ]
+    )
+    # After calendar, always build prompt
     .add_edge(collect_calendar, build_prompt)
+    # Build prompt goes to agent
     .add_edge(build_prompt, SUMMARY_AGENT)
     .build()
 )
