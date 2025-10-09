@@ -12,51 +12,55 @@ from __future__ import annotations
 
 import asyncio
 import os
+from pathlib import Path
 from typing import Optional
+
+from dotenv import load_dotenv
+
+load_dotenv((Path(__file__).resolve().parent / '.env'), override=True)
 
 from agent_framework import ChatAgent
 from agent_framework.openai import OpenAIChatClient
 
 
 def build_agent(*, model_id: Optional[str] = None) -> ChatAgent:
-    """Create the Lab 01 agent; customize instructions when porting the .NET lab."""
+    """Create the Lab 01 agent mirroring the .NET simple agent sample."""
 
     resolved_model = model_id or os.getenv("OPENAI_CHAT_MODEL_ID", "gpt-4o-mini")
     chat_client = OpenAIChatClient(model_id=resolved_model)
     return ChatAgent(
-        name="Lab01SimpleAgent",
-        description="Scaffold for Lab 01 – single-run and streaming agent sample.",
-        instructions=(
-            "You are a placeholder agent for Lab 01. Once ported, mirror the .NET "
-            "lab instructions (joke-telling agent) and update the response demo."
-        ),
+        name="Professor JahMekYanBwoy",
+        instructions="You are a PhD historian specializing in Jamaican history and Caribbean studies. Provide detailed, accurate information with cultural context and sensitivity.",
         chat_client=chat_client,
     )
 
 
 async def run_once(agent: ChatAgent, prompt: str) -> None:
-    """Execute a single agent run. Replace logic with the final lab behavior."""
+    """Execute a single agent run and print the text response."""
 
-    # TODO: Mirror the .NET lab by adding streaming output and richer formatting.
     response = await agent.run(prompt)
-    print(response.text)
+    if response.text:
+        print(f"One-shot response:\n{response.text}\n")
+    else:
+        print("Agent returned no text response. Check model configuration.")
 
 
 async def run_streaming(agent: ChatAgent, prompt: str) -> None:
-    """Execute the streaming variant of the lab once tool parity is added."""
+    """Stream the agent output chunk-by-chunk, mirroring the .NET sample."""
 
-    # TODO: Replace this placeholder with iterator handling for streaming responses.
-    async for update in agent.run_streaming(prompt):
-        print(update.delta, end="")
-    print()
+    print("Streaming response:")
+    async for update in agent.run_stream(prompt):
+        if update.text:
+            print(update.text, end="", flush=True)
+    print("\n")
 
 
 async def main_async() -> None:
     """Convenience entrypoint for manual testing during development."""
 
     agent = build_agent()
-    await run_once(agent, "Tell me a joke about a pirate.")
-    await run_streaming(agent, "Tell me a joke about a pirate.")
+    await run_once(agent, "Tell me about the history of Jamaica.")
+    await run_streaming(agent, "What are some important historical events in Jamaica?")
 
 
 def main() -> None:

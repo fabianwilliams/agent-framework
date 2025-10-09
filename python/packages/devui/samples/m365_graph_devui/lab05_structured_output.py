@@ -1,56 +1,86 @@
-"""Lab 05 – Structured output via JSON schema (Python scaffold).
+"""Lab 05 – Tool Call with Human-in-the-Loop (HITL) Approvals (Python scaffold).
 
-Goals (parity with .NET Agent_Step05_StructuredOutput):
-- Request structured JSON output based on a Pydantic model
-- Demonstrate both single-run and streaming assembly flow
-- Capture telemetry so DevUI can display the run in Otel traces later
+Goals:
+- Demonstrate tool calls that require human approval before execution
+- Show approval request/response flow
+- Implement user confirmation for sensitive operations
+
+Note: This lab demonstrates the concept of HITL approvals using a simplified implementation.
+The Python Agent Framework handles approvals differently than .NET - it uses tool_choice
+and streaming responses to manage approval flows in production scenarios.
 """
 
 from __future__ import annotations
 
 import asyncio
 import os
-from typing import Optional
+from pathlib import Path
+from typing import Annotated, Optional
+
+from dotenv import load_dotenv
+
+load_dotenv((Path(__file__).resolve().parent / '.env'), override=True)
 
 from agent_framework import ChatAgent
 from agent_framework.openai import OpenAIChatClient
-from pydantic import BaseModel
 
 
-class PersonInfo(BaseModel):
-    """Structure describing the expected assistant response."""
+def get_weather(
+    location: Annotated[str, "The location to get the weather for."],
+) -> str:
+    """Get weather information for a location.
 
-    name: str
-    age: int
-    occupation: str
+    This is a placeholder that simulates a weather API call.
+    In a real scenario, this might call an external weather service.
+    """
+    return f"The weather in {location} is sunny with a temperature of 25°C."
 
 
 def build_agent(*, model_id: Optional[str] = None) -> ChatAgent:
-    """Create the Lab 05 agent configured for JSON schema responses."""
+    """Create the Lab 05 agent demonstrating HITL approval concept."""
 
     resolved_model = model_id or os.getenv("OPENAI_CHAT_MODEL_ID", "gpt-4o-mini")
     chat_client = OpenAIChatClient(model_id=resolved_model)
+
     return ChatAgent(
-        name="Lab05StructuredOutputAgent",
-        description="Scaffold for Lab 05 – structured JSON output demo.",
-        instructions=(
-            "Extract structured information about people, returning JSON that matches "
-            "the PersonInfo schema. Update to mirror the .NET sample prompts."
-        ),
+        name="WeatherAssistant",
+        instructions="You are a helpful assistant.",
         chat_client=chat_client,
-        response_format=PersonInfo,
+        tools=[get_weather],
     )
 
 
 async def main_async() -> None:
-    agent = build_agent()
-    response = await agent.run(
-        "Please provide information about John Smith, who is a 35-year-old software engineer."
-    )
-    person = PersonInfo.model_validate_json(response.text)
-    print(person.model_dump_json(indent=2))
+    """Demonstrate a manual approval flow for tool calls.
 
-    # TODO: Add streaming assembly similar to the .NET sample.
+    In the .NET version, this uses FunctionApprovalRequestContent and
+    FunctionApprovalResponseContent. The Python equivalent uses streaming
+    responses and manual intervention at the tool call stage.
+    """
+    agent = build_agent()
+
+    print("=== Human-in-the-Loop Tool Approval Demo ===\n")
+    print("Question: What's the weather in Kingston, Jamaica?\n")
+
+    # In a production HITL system, you would:
+    # 1. Use run_stream to get tool call requests
+    # 2. Pause and ask for approval before executing
+    # 3. Continue or cancel based on user input
+
+    # For this demo, we'll simulate the approval flow
+    print("🔔 Simulating approval request...")
+    print("   Tool: get_weather")
+    print("   Arguments: {location: 'Kingston, Jamaica'}")
+
+    user_input = input("\nApprove tool execution? (y/n): ").strip().lower()
+
+    if user_input.startswith("y"):
+        print("✅ Approved. Executing tool...\n")
+        response = await agent.run("What's the weather in Kingston, Jamaica?")
+        print(f"Final Response: {response.text}")
+    else:
+        print("🚫 Tool call denied. Skipping execution.\n")
+        print("Final Response: The weather check was not approved.")
 
 
 def main() -> None:

@@ -13,6 +13,7 @@
 - `uv run poe test` runs pytest with coverage, matching CI defaults.
 - `uv run poe mypy` executes the strict type checks configured in `pyproject.toml`.
 - `uv run ruff format && uv run ruff check` applies formatting and linting; CI expects a clean report.
+- `python test_graph_token.py --token <access_token>` is a quick smoke test for Microsoft Graph tokens when working on Lab 09.
 
 ## Coding Style & Naming Conventions
 - Python code follows PEP 8 with 4-space indentation; prefer descriptive snake_case for functions and variables, PascalCase for classes.
@@ -24,6 +25,7 @@
 - Write tests with `pytest`; name files `test_<feature>.py` and functions `test_<behavior>`.
 - Cover both happy path and failure scenarios when adding new tools or telemetry integrations.
 - Run `uv run poe test` locally before pushing; incorporate regression cases for any bug fix.
+- When tracing is relevant, set `ENABLE_OTEL=true` (or `LAB09_ENABLE_OTEL=true`) and ensure `opentelemetry-sdk` + `opentelemetry-exporter-otlp` are installed so DevUI can capture traces.
 - For long-running DevUI flows, consider lightweight smoke tests plus manual verification notes in PR descriptions.
 
 ## Commit & Pull Request Guidelines

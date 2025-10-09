@@ -38,14 +38,17 @@ samples/m365_graph_devui/
 - Document the minimal environment variables required to enable traces (e.g., `OTEL_EXPORTER_OTLP_ENDPOINT` when applicable) but default to local in-memory viewer.
 
 **Run instructions to document**
-- `poetry run python -m samples.m365_graph_devui.lab01_simple_agent`
-- `devui samples/m365_graph_devui --port 8080` (auto-discovers the aggregated `agent` export)
+- `python -m samples.m365_graph_devui.lab01_simple_agent`
+- `python -m samples.m365_graph_devui.lab09_hosted_service`
+- `.env` template now enables telemetry (`LAB09_ENABLE_OTEL=true`) and includes `GRAPH_ACCESS_TOKEN_OVERRIDE=`—call out that keeping those entries populated removes the need to export env vars during demos.
+- Note the dependency on `opentelemetry-sdk` + `opentelemetry-exporter-otlp` for traces, and reference `test_graph_token.py` for token validation.
 
 **Checklist**
 - [ ] Scaffold shared utilities (model selection helper, approval prompt helper, telemetry setup).
 - [ ] Port Lab 1–5 implementations with parity tests or manual validation notes.
 - [ ] Re-imagine Lab 9 as a DevUI-friendly hosted sample (no Aspire/OpenAI traces).
 - [ ] Update `README.md` or add `samples/m365_graph_devui/README.md` with lab walkthrough steps.
+- [ ] Lab 10 workflow demonstrating multi-step orchestration powered by Lab 09 tools; document launch instructions and tracing expectations.
 
 ## Project 2 – Microsoft Graph MCP Server
 

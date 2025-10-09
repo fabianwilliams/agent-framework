@@ -10,19 +10,33 @@ This directory mirrors Labs 1–5 and 9 from the .NET getting-started series, re
 - `lab04_tools_approvals.py` – Tool approvals (human in the loop)
 - `lab05_structured_output.py` – JSON schema responses using Pydantic
 - `lab09_hosted_service.py` – Hosted/DI pattern tuned for DevUI telemetry
+- `lab10_workflow.py` – Multi-step DevUI workflow that orchestrates email + calendar tools
 - `agent.py` – Aggregated agent exported for DevUI discovery
 - `workflow.py` – Placeholder workflow that will be expanded once the labs integrate
 - `.env.example` – Environment variable template for models, telemetry, and future Graph auth
 
 ## Usage
 
-1. Copy `.env.example` to `.env` and populate the values (at minimum `OPENAI_API_KEY`).
-2. Run individual labs directly, e.g. `poetry run python -m samples.m365_graph_devui.lab01_simple_agent`.
-3. Launch the DevUI pointed at this folder to view the aggregated entity:
+1. Copy `.env.example` to `.env` and populate the values (at minimum `OPENAI_API_KEY`). The template already enables tracing (`LAB09_ENABLE_OTEL=true`) and provides a `GRAPH_ACCESS_TOKEN_OVERRIDE=` slot—paste your demo token there once and it will be picked up automatically on every run.
+2. Run individual labs directly, e.g.
    ```bash
-   poetry run devui samples/m365_graph_devui --port 8080
+   python -m samples.m365_graph_devui.lab01_simple_agent
    ```
-4. Watch the telemetry tab within DevUI as we wire in OpenTelemetry hooks during each lab port.
+3. Launch DevUI against this folder to view the aggregated entity:
+   ```bash
+   python -m samples.m365_graph_devui.lab09_hosted_service
+   ```
+   Telemetry appears in the **Traces** tab once `opentelemetry-sdk` + `opentelemetry-exporter-otlp` are installed (the `.env` flag enables it automatically).
+4. To explore the workflow canvas, run:
+   ```bash
+   python -m samples.m365_graph_devui.lab10_workflow
+   ```
+   DevUI will display the Lab 10 workflow beside the agent, and traces will include the workflow spans.
+5. You can capture real inbox/calendar data either by completing the device code flow when prompted or by relying on the token you placed in `GRAPH_ACCESS_TOKEN_OVERRIDE`.
+
+### Troubleshooting tokens
+
+Use `python test_graph_token.py --token <access_token>` to verify a token can reach `/me/messages`. The script prints response status and the first few results so you can compare behaviour with DevUI.
 
 ## Next Steps
 
