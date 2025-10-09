@@ -2,6 +2,9 @@
 
 This directory mirrors Labs 1–5 and 9 from the .NET getting-started series, refactored for the Python DevUI experience. Each module begins as a scaffold so we can iteratively port functionality while validating telemetry directly inside DevUI.
 
+> **📊 NEW: [Visual DevUI Walkthrough Guide](./DEVUI_WALKTHROUGH.md)**  
+> Complete journey from Lab 9 (ChatAgent with tools) to Lab 10 (conditional workflows) with screenshots showing Events, Traces, Tools tabs, common challenges, and debugging strategies.
+
 ## Structure
 
 - `lab01_simple_agent.py` – Single-run + streaming agent
